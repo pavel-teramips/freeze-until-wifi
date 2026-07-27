@@ -1,0 +1,26 @@
+#!/bin/sh
+# 50-thaw-on-home-wifi — the moment NetworkManager reports the chosen network
+# is up, thaw the apps that freeze-until-wifi.sh parked before suspend. From
+# the app's point of view the network never dropped: it was mid-request when
+# the lid closed, and completes it when the lid opens.
+#
+# Install: /etc/NetworkManager/dispatcher.d/50-thaw-on-home-wifi  (chmod +x,
+# owned by root — NM refuses dispatcher scripts writable by others).
+# NM invokes it as: <script> <interface> <action>, with connection details
+# in the environment ($CONNECTION_ID is the NM connection profile name).
+
+USER_NAME=pavel
+CONNECTION=MyHomeWifi
+
+# Must match SCOPE_GLOB in freeze-until-wifi.sh.
+SCOPE_GLOB='app-*Offender*.scope'
+
+[ "$2" = up ] || [ "$2" = connectivity-change ] || exit 0
+[ "$CONNECTION_ID" = "$CONNECTION" ] || exit 0
+
+systemctl --user --machine="${USER_NAME}@" thaw "$SCOPE_GLOB" 2>/dev/null
+
+# The cafe-fallback timer is now redundant; disarm it if it hasn't fired.
+systemctl --user --machine="${USER_NAME}@" stop freeze-until-wifi-fallback.timer 2>/dev/null
+
+exit 0
